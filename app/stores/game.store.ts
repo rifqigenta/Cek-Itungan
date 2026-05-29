@@ -127,19 +127,44 @@ export const useGameStore = defineStore("game", {
       this.roundInputs[id] = value;
     },
 
-    calculateRound() {
-      const highestBefore = [...this.players].sort((a, b) => b.score - a.score)[0];
+    // calculateRound() {
+    //   const highestBefore = [...this.players].sort((a, b) => b.score - a.score)[0];
 
-      // Apply semua input sekaligus
+    //   // Apply semua input sekaligus
+    //   this.players = this.players.map((player) => ({
+    //     ...player,
+    //     score: player.score + (this.roundInputs[player.id] || 0),
+    //   }));
+
+    //   const highestAfter = [...this.players].sort((a, b) => b.score - a.score)[0];
+
+    //   // Gosong rule
+    //   if (highestBefore && highestAfter && highestBefore.id !== highestAfter.id && highestAfter.score > highestBefore.score) {
+    //     this.players = this.players.map((player) => (player.id === highestBefore.id ? { ...player, score: 0 } : player));
+    //   }
+
+    //   this.roundInputs = {};
+    //   saveToStorage(this.$state);
+
+    //   this.checkWinner();
+    // },
+    calculateRound() {
+      const sortedBefore = [...this.players].sort((a, b) => b.score - a.score);
+
+      const highestBefore = sortedBefore[0];
+
+      const hasValidLeaderBefore = highestBefore && highestBefore.score > 0 && sortedBefore.filter((p) => p.score === highestBefore.score).length === 1;
+
       this.players = this.players.map((player) => ({
         ...player,
         score: player.score + (this.roundInputs[player.id] || 0),
       }));
 
-      const highestAfter = [...this.players].sort((a, b) => b.score - a.score)[0];
+      const sortedAfter = [...this.players].sort((a, b) => b.score - a.score);
 
-      // Gosong rule
-      if (highestBefore && highestAfter && highestBefore.id !== highestAfter.id && highestAfter.score > highestBefore.score) {
+      const highestAfter = sortedAfter[0];
+
+      if (hasValidLeaderBefore && highestBefore && highestAfter && highestBefore.id !== highestAfter.id && highestAfter.score > highestBefore.score) {
         this.players = this.players.map((player) => (player.id === highestBefore.id ? { ...player, score: 0 } : player));
       }
 

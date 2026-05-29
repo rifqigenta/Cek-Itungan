@@ -5,9 +5,19 @@ import type { Player } from "@/types/game";
 const props = defineProps<{ player: Player }>();
 const store = useGameStore();
 
-const inputValue = computed({
-  get: () => store.roundInputs[props.player.id] ?? "",
-  set: (val) => store.setRoundInput(props.player.id, Number(val)),
+const inputValue = computed<string>({
+  get: () => String(store.roundInputs[props.player.id] ?? ""),
+  set: (val) => {
+    if (val === "" || val === "-") {
+      return;
+    }
+
+    const parsed = Number(val);
+
+    if (!isNaN(parsed)) {
+      store.setRoundInput(props.player.id, parsed);
+    }
+  },
 });
 </script>
 
@@ -19,7 +29,7 @@ const inputValue = computed({
       {{ player.score }}
     </div>
 
-    <input v-model="inputValue" type="number" class="border p-2 rounded w-full" placeholder="+/- Point" />
+    <input v-model="inputValue" type="number" inputmode="numeric" class="border p-2 rounded w-full" placeholder="+/- Point" />
 
     <button class="mt-3 bg-purple-600 text-white w-full py-2 rounded-xl" @click="store.murni(player.id)">Murni (+300)</button>
   </div>
