@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import Swal from "sweetalert2";
-import type { Player, GameMode } from "@/types/game";
+import type { Player, GameMode, JokerCard } from "@/types/game";
 import { saveToStorage, loadFromStorage, clearStorage } from "@/utils/storage";
 import { playLaughSound } from "@/utils/audio";
 
@@ -10,6 +10,9 @@ interface GameState {
   mode: GameMode | null;
   roundInputs: Record<number, number>;
   gosongPlayerId: number | null;
+  gosongAnimatingId: number | null; // ← BARU: untuk trigger animasi di card
+  jokerCard: JokerCard | null; // ← BARU: kartu joker yang terpilih
+  jokerFound: boolean; // ← BARU: apakah sudah dicari
 }
 
 export const useGameStore = defineStore("game", {
@@ -19,6 +22,9 @@ export const useGameStore = defineStore("game", {
     mode: null,
     roundInputs: {},
     gosongPlayerId: null,
+    gosongAnimatingId: null, // ← BARU
+    jokerCard: null, // ← BARU
+    jokerFound: false, // ← BARU
   }),
 
   actions: {
@@ -93,22 +99,83 @@ export const useGameStore = defineStore("game", {
         playLaughSound();
 
         this.gosongPlayerId = highestBefore.id;
+        this.gosongAnimatingId = highestBefore.id; // ← trigger animasi
+
+        // Reset score gosong
+        this.players = this.players.map((player) => (player.id === highestBefore.id ? { ...player, score: 0 } : player));
 
         setTimeout(() => {
           this.gosongPlayerId = null;
-        }, 2000);
-
-        this.players = this.players.map((player) => (player.id === highestBefore.id ? { ...player, score: 0 } : player));
+          this.gosongAnimatingId = null;
+        }, 12000); // ← 12 detik (dalam range 10-15 detik)
       }
 
+      // this.roundInputs = {};
+      // saveToStorage(this.$state);
       this.roundInputs = {};
-      saveToStorage(this.$state);
+      // Simpan state tanpa gosong ID agar refresh tidak restore animasi
+      const { gosongPlayerId, gosongAnimatingId, ...stateToSave } = this.$state;
+      saveToStorage(stateToSave);
 
       this.checkWinner();
     },
 
     murni(id: number) {
       this.roundInputs[id] = 300;
+    },
+
+    drawJoker() {
+      // const suits: Array<"hati" | "keriting" | "sekop" | "diamond"> = ["hati", "keriting", "sekop", "diamond"];
+      // const ranks: Array<string> = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+      const suits = ["hati", "keriting", "sekop", "diamond"] as const;
+      const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] as const;
+      const suitSymbols: Record<string, string> = {
+        hati: "♥",
+        keriting: "♣",
+        sekop: "♠",
+        diamond: "♦",
+      };
+      const suitColors: Record<(typeof suits)[number], string> = {
+        hati: "red",
+        diamond: "red",
+        keriting: "black",
+        sekop: "black",
+      };
+
+      // Total 54 kartu: 52 reguler + 2 joker
+      const total = 54;
+      const pick = Math.floor(Math.random() * total);
+
+      if (pick < 52) {
+        const suitIndex = Math.floor(pick / 13);
+        const rankIndex = pick % 13;
+        const suit = suits[suitIndex]!;
+        const rank = ranks[rankIndex]!;
+        this.jokerCard = {
+          type: "regular",
+          suit,
+          rank,
+          label: `${rank} ${suitSymbols[suit]}`,
+          color: suitColors[suit],
+        };
+      } else {
+        const isColor = pick === 52;
+        this.jokerCard = {
+          type: "joker",
+          jokerType: isColor ? "joker-warna" : "joker-hitamputih",
+          label: isColor ? "Joker 🃏" : "Joker ♟",
+          color: isColor ? "red" : "black",
+        };
+      }
+
+      this.jokerFound = true;
+      saveToStorage(this.$state);
+    },
+
+    resetJoker() {
+      this.jokerCard = null;
+      this.jokerFound = false;
+      saveToStorage(this.$state);
     },
 
     async checkWinner() {
@@ -133,12 +200,25 @@ export const useGameStore = defineStore("game", {
       this.playerCount = null;
       this.mode = null;
       this.roundInputs = {};
+      this.gosongPlayerId = null;
+      this.gosongAnimatingId = null;
+      this.jokerCard = null;
+      this.jokerFound = false;
       clearStorage();
     },
 
+    // loadPersisted() {
+    //   const saved = loadFromStorage<GameState>();
+    //   if (saved) this.$patch(saved);
+    // },
     loadPersisted() {
       const saved = loadFromStorage<GameState>();
-      if (saved) this.$patch(saved);
+      if (saved) {
+        this.$patch(saved);
+        // Selalu reset gosong state saat load ulang
+        this.gosongPlayerId = null;
+        this.gosongAnimatingId = null;
+      }
     },
   },
 });

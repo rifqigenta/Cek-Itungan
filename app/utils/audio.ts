@@ -1,5 +1,5 @@
 export function playLaughSound() {
-  const audio = new Audio("/sounds/ketawa.mp3");
+  const audio = new Audio("/sounds/ketawa_cat.mp3");
 
   audio.volume = 1;
 
